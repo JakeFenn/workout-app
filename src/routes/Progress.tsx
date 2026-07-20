@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SetsBadge } from '@/components/SetsBadge'
@@ -8,9 +8,9 @@ import { formatLongDate, formatRelativeDate, startOfWeekISO } from '@/lib/date'
 import { downloadExport } from '@/lib/export'
 import { useToday } from '@/hooks/useToday'
 import {
+  chartableExercises,
   completedSessions,
   completedSetCount,
-  headlineExerciseHistory,
   sessionsCompletedInWeek,
   streakWeeks,
 } from '@/lib/sessions'
@@ -56,18 +56,25 @@ export function Progress() {
 
   // Each of these walks every session; without memoisation they'd re-run on
   // every render, including one per keystroke while a set is being edited.
-  const { sessionsThisWeek, streak, trend, recent } = useMemo(() => {
-    const history = headlineExerciseHistory(sessions)
-    return {
+  const { sessionsThisWeek, streak, charts, recent } = useMemo(
+    () => ({
       sessionsThisWeek: sessionsCompletedInWeek(sessions, startOfWeekISO(today)),
       streak: streakWeeks(sessions, target, today),
-      trend: history && {
-        ...history,
-        points: history.points.slice(-TREND_WINDOW),
-      },
+      charts: chartableExercises(sessions),
       recent: completedSessions(sessions).slice(0, 4),
-    }
-  }, [sessions, target, today])
+    }),
+    [sessions, target, today],
+  )
+
+  // Null means "no explicit pick" — fall back to the most-logged lift, which
+  // also keeps the selection valid if an exercise drops out of the list.
+  const [picked, setPicked] = useState<string | null>(null)
+  const selected =
+    charts.find((c) => c.exerciseId === picked) ?? charts[0] ?? undefined
+  const trend = selected && {
+    ...selected,
+    points: selected.points.slice(-TREND_WINDOW),
+  }
 
   const latest = trend?.points.at(-1)?.weight ?? 0
   const previous = trend?.points.at(-2)?.weight ?? latest
@@ -109,8 +116,33 @@ export function Progress() {
           {trend ? (
             <>
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-semibold">{trend.exerciseName}</h2>
-                <span className="text-muted-foreground text-xs">
+                <h2 className="min-w-0 flex-1 font-semibold">
+                  {/*
+                    A native select gets the iOS picker wheel and keyboard
+                    support for nothing. With only one charted lift there is
+                    nothing to choose between, so it renders as plain text.
+                  */}
+                  <label className="sr-only" htmlFor="trend-exercise">
+                    Exercise to chart
+                  </label>
+                  {charts.length > 1 ? (
+                    <select
+                      id="trend-exercise"
+                      value={trend.exerciseId}
+                      onChange={(e) => setPicked(e.target.value)}
+                      className="focus-visible:ring-ring -ml-1 max-w-full rounded-md bg-transparent px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      {charts.map((chart) => (
+                        <option key={chart.exerciseId} value={chart.exerciseId}>
+                          {chart.exerciseName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    trend.exerciseName
+                  )}
+                </h2>
+                <span className="text-muted-foreground shrink-0 text-xs">
                   last {trend.points.length} sessions
                 </span>
               </div>

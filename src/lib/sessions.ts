@@ -120,25 +120,25 @@ export function exerciseHistory(
 }
 
 /**
- * The lift with the most recorded sessions — the one the user has actually been
- * training, rather than a hardcoded favourite. Undefined until there are at
- * least two sessions to draw a line between.
+ * Every exercise with enough history to chart, most-logged first — so the
+ * default selection is the lift the user has actually been training.
+ *
+ * Exercises with a single data point are excluded: one point is not a trend.
  */
-export function headlineExerciseHistory(
+export function chartableExercises(
   sessions: Record<string, Session>,
-): ExerciseHistory | undefined {
+): ExerciseHistory[] {
   const names = new Map<string, string>()
   for (const session of Object.values(sessions)) {
     const workout = getWorkout(session.workoutId)
     if (!workout) continue
-    for (const exercise of workout.exercises) names.set(exercise.id, exercise.name)
+    for (const exercise of workout.exercises) {
+      names.set(exercise.id, exercise.name)
+    }
   }
 
-  let best: ExerciseHistory | undefined
-  for (const [id, name] of names) {
-    const history = exerciseHistory(sessions, id, name)
-    if (history.points.length < 2) continue
-    if (!best || history.points.length > best.points.length) best = history
-  }
-  return best
+  return [...names]
+    .map(([id, name]) => exerciseHistory(sessions, id, name))
+    .filter((history) => history.points.length >= 2)
+    .sort((a, b) => b.points.length - a.points.length)
 }
