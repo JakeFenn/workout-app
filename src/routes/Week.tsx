@@ -1,41 +1,37 @@
 import { Check } from 'lucide-react'
+import { getWorkout, totalSets, type ScheduledDay } from '@/data/workouts'
 import {
-  getWorkout,
-  todayISO,
-  totalSets,
-  type ScheduledDay,
-} from '@/data/workouts'
-import { formatDateRange, formatDayOfMonth, formatWeekdayAbbrev } from '@/lib/date'
+  formatDateRange,
+  formatDayOfMonth,
+  formatWeekdayAbbrev,
+} from '@/lib/date'
+import { completedSetCount, isSessionComplete } from '@/lib/sessions'
+import { useToday } from '@/hooks/useToday'
 import { useWeekSchedule } from '@/queries/workoutQueries'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
-function DayRow({ day }: { day: ScheduledDay }) {
+function DayRow({ day, today }: { day: ScheduledDay; today: string }) {
   const workout = getWorkout(day.workoutId)
-  const completed = useWorkoutStore((s) => s.completedDays.includes(day.date))
-  const toggleDay = useWorkoutStore((s) => s.toggleDay)
-  const loggedForWorkout = useWorkoutStore((s) =>
-    workout
-      ? Object.entries(s.loggedSets).filter(
-          ([key, value]) => key.startsWith(`${workout.id}:`) && value.completed,
-        ).length
-      : 0,
-  )
+  const session = useWorkoutStore((s) => s.sessions[day.date])
+  const toggleSessionFinished = useWorkoutStore((s) => s.toggleSessionFinished)
 
   if (!workout) return null
 
   const isRest = workout.kind === 'rest'
-  const isToday = day.date === todayISO
-  const isPast = day.date < todayISO
+  const isPast = day.date < today
+  const complete = isSessionComplete(session)
+  const logged = completedSetCount(session)
+  // Past days report against the plan they were logged under, not today's.
+  const plannedSets = session?.plannedSetCount ?? totalSets(workout)
 
-  // In-progress gym days show live set counts; everything else gets a status word.
   let status: string
   if (isRest) {
     status = workout.focus
-  } else if (completed) {
+  } else if (complete) {
     status = 'Completed'
-  } else if (isToday && workout.kind === 'gym' && loggedForWorkout > 0) {
-    status = `${loggedForWorkout}/${totalSets(workout)} sets`
+  } else if (workout.kind === 'gym' && logged > 0) {
+    status = `${logged}/${plannedSets} sets`
   } else if (isPast) {
     status = 'Missed'
   } else {
@@ -60,14 +56,14 @@ function DayRow({ day }: { day: ScheduledDay }) {
 
       <button
         type="button"
-        onClick={() => toggleDay(day.date)}
+        onClick={() => toggleSessionFinished(day.date, day.workoutId)}
         disabled={isRest}
         role="checkbox"
-        aria-checked={completed}
+        aria-checked={complete}
         aria-label={`${workout.name} on ${formatWeekdayAbbrev(day.date)} complete`}
         className={cn(
           'focus-visible:ring-ring focus-visible:ring-offset-background flex size-8 shrink-0 items-center justify-center rounded-[9px] border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
-          completed
+          complete
             ? 'bg-primary border-primary text-primary-foreground'
             : 'border-control-border bg-background text-transparent',
           isRest ? 'opacity-40' : 'hover:border-primary',
@@ -80,9 +76,11 @@ function DayRow({ day }: { day: ScheduledDay }) {
 }
 
 export function Week() {
-  const { data: schedule, isPending } = useWeekSchedule()
+  const today = useToday()
+  const { data: schedule, isPending } = useWeekSchedule(today)
+  const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
 
-  if (isPending || !schedule || schedule.length === 0) {
+  if (isPending || !schedule || schedule.length === 0 || !hasHydrated) {
     return (
       <p className="text-muted-foreground px-5 py-8 text-sm">Loading week…</p>
     )
@@ -101,7 +99,7 @@ export function Week() {
 
       <ul className="space-y-2 px-5 pb-6">
         {schedule.map((day) => (
-          <DayRow key={day.date} day={day} />
+          <DayRow key={day.date} day={day} today={today} />
         ))}
       </ul>
     </>

@@ -23,24 +23,69 @@ State is split three ways, deliberately:
 | Concern | Owner | Location |
 | --- | --- | --- |
 | Workout content (exercises, sets, reps, schedule) | Static typed data | `src/data/workouts.ts` |
-| Async/server state | React Query | `src/queries/workoutQueries.ts` |
-| Runtime session state (logged sets, completed days) | Zustand, persisted | `src/store/workoutStore.ts` |
+| Async state over static content | React Query | `src/queries/workoutQueries.ts` |
+| Logged sessions + UI state | Zustand, persisted | `src/store/workoutStore.ts` |
+| Derivations over sessions (streak, history) | Pure functions | `src/lib/sessions.ts` |
 
 There is no API in V1. Every fetcher in `workoutQueries.ts` returns
 `Promise.resolve(staticData)`, so swapping in a real endpoint later is a change
-inside the fetcher only — query keys and call sites stay identical.
+inside the fetcher only — query keys and call sites stay identical. React Query
+owns the *plan* only; logged sessions are user state and live in Zustand.
 
-Zustand persists to `localStorage` under the key `workout-session`, so logged
-sets survive reloads and app restarts.
+### How training data is stored
+
+Sessions are keyed by date and never overwritten:
+
+```ts
+sessions: Record<string /* YYYY-MM-DD */, {
+  date: string
+  workoutId: string
+  sets: Record<`${exerciseId}:${setIndex}`, LoggedSet>
+  startedAt: string
+  finishedAt?: string
+}>
+```
+
+A set gets an entry as soon as it's touched — adjusting a weight before lifting
+it is normal — so `completed` is what marks it done, not mere presence.
+
+Everything on the Progress tab is derived from these records by
+`src/lib/sessions.ts`: the weekly count, the streak, the working-weight trend,
+recent sessions. Nothing there is hardcoded.
+
+Persistence goes through `@capacitor/preferences`, which is **UserDefaults on
+iOS** — included in device backups and not evicted under storage pressure,
+unlike WKWebView's `localStorage`, which iOS treats as discardable cache. On the
+web it falls back to `localStorage` automatically. Because that storage is
+async, the store exposes `hasHydrated` and screens gate on it rather than
+flashing an empty workout over logged sets.
+
+Completion is stored on the session (`finishedAt`), never re-derived from the
+plan — so editing `workouts.ts` later cannot retroactively un-complete a
+session, and `plannedSetCount` / `plannedExerciseCount` keep past days readable
+against the plan that produced them.
+
+### Backup
+
+There's no backend, so the device holds the only copy. "Export my data" at the
+bottom of the Progress tab writes a JSON file of every session and set, using
+the iOS share sheet where available and a download link otherwise. The export is
+flattened to rows rather than the store's internal map, so it survives a change
+of storage engine and opens in a spreadsheet.
 
 ### Layout
 
 ```
 src/
   data/workouts.ts          # hardcoded, typed workout definitions
-  store/workoutStore.ts     # Zustand: logged sets, completed days
-  queries/workoutQueries.ts # React Query hooks wrapping the static data
-  lib/date.ts               # ISO-date parsing/formatting helpers
+  store/workoutStore.ts     # Zustand: date-keyed sessions + UI state
+  queries/workoutQueries.ts # React Query hooks wrapping the static plan
+  hooks/
+    useAutoAdvanceExercises.ts  # collapse a finished exercise, open the next
+  lib/
+    date.ts                 # local-calendar date helpers
+    sessions.ts             # derive streak/history/counts from sessions
+    export.ts               # JSON backup of all logged data
   components/
     ui/                     # shadcn components (copied in, not a dependency)
     AppShell.tsx            # mobile frame + tab bar
@@ -65,8 +110,11 @@ Easy Run (Tue), Gym B (Wed, lower body + pull), Easy Run (Thu), Long Slow Run
 Starting weights in the data file are seed defaults only — edit a set's weight
 in the app and it persists.
 
-`todayISO` in that file pins the app's notion of "today" so the hardcoded week
-and history stay consistent. Replace it with a real date when the app goes live.
+The plan is stored as a recurring weekly template (`weeklyPlan`, keyed by ISO
+weekday) with real calendar dates layered on at read time, so the app always
+shows the current week. Date handling is local-calendar throughout —
+`toISODate` deliberately avoids `toISOString()`, which converts to UTC and
+would roll the day over early for anyone east of Greenwich.
 
 ## Deployment
 

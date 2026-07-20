@@ -1,21 +1,22 @@
+import { useMemo } from 'react'
+import { Download } from 'lucide-react'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SetsBadge } from '@/components/SetsBadge'
 import { Sparkline } from '@/components/Sparkline'
+import { getTodayWorkoutId, getWorkout, totalSets } from '@/data/workouts'
+import { formatLongDate, formatRelativeDate, startOfWeekISO } from '@/lib/date'
+import { downloadExport } from '@/lib/export'
+import { useToday } from '@/hooks/useToday'
 import {
-  getWorkout,
-  todayISO,
-  todayWorkoutId,
-  totalSets,
-  weekSchedule,
-} from '@/data/workouts'
-import { formatLongDate, formatRelativeDate } from '@/lib/date'
-import {
-  useExerciseProgress,
-  useRecentSessions,
-  useTrainingStats,
-  useWorkout,
-} from '@/queries/workoutQueries'
+  completedSessions,
+  completedSetCount,
+  headlineExerciseHistory,
+  sessionsCompletedInWeek,
+  streakWeeks,
+} from '@/lib/sessions'
+import { useTrainingStats, useWorkout } from '@/queries/workoutQueries'
 import { useWorkoutStore } from '@/store/workoutStore'
+import { cn } from '@/lib/utils'
 
 function StatTile({
   label,
@@ -37,42 +38,58 @@ function StatTile({
   )
 }
 
+/** Points shown in the trend chart; more than this and the line turns to noise. */
+const TREND_WINDOW = 8
+
 export function Progress() {
-  const { data: workout } = useWorkout(todayWorkoutId)
+  const today = useToday()
+  const workoutId = getTodayWorkoutId(today)
+
+  const { data: workout } = useWorkout(workoutId)
   const { data: stats } = useTrainingStats()
-  const { data: progress } = useExerciseProgress()
-  const { data: sessions } = useRecentSessions()
 
-  const completedSets = useWorkoutStore(
-    (s) =>
-      Object.entries(s.loggedSets).filter(
-        ([key, value]) =>
-          key.startsWith(`${todayWorkoutId}:`) && value.completed,
-      ).length,
-  )
-  const completedDays = useWorkoutStore((s) => s.completedDays)
+  const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
+  const sessions = useWorkoutStore((s) => s.sessions)
 
-  // Sessions done this week = training days (not rest) the user has ticked off.
-  const sessionsThisWeek = weekSchedule.filter(
-    (day) =>
-      completedDays.includes(day.date) &&
-      getWorkout(day.workoutId)?.kind !== 'rest',
-  ).length
+  const target = stats?.weeklySessionTarget ?? 5
+  const completedSets = completedSetCount(sessions[today])
 
-  const tracked = progress?.[0]
-  const history = tracked?.history ?? []
-  const latest = history.at(-1)?.weight ?? 0
-  const previous = history.at(-2)?.weight ?? latest
+  // Each of these walks every session; without memoisation they'd re-run on
+  // every render, including one per keystroke while a set is being edited.
+  const { sessionsThisWeek, streak, trend, recent } = useMemo(() => {
+    const history = headlineExerciseHistory(sessions)
+    return {
+      sessionsThisWeek: sessionsCompletedInWeek(sessions, startOfWeekISO(today)),
+      streak: streakWeeks(sessions, target, today),
+      trend: history && {
+        ...history,
+        points: history.points.slice(-TREND_WINDOW),
+      },
+      recent: completedSessions(sessions).slice(0, 4),
+    }
+  }, [sessions, target, today])
+
+  const latest = trend?.points.at(-1)?.weight ?? 0
+  const previous = trend?.points.at(-2)?.weight ?? latest
   const delta = latest - previous
+
+  if (!hasHydrated) {
+    return (
+      <p className="text-muted-foreground px-5 py-8 text-sm">
+        Loading progress…
+      </p>
+    )
+  }
 
   return (
     <>
       <ScreenHeader
-        eyebrow={formatLongDate(todayISO)}
+        eyebrow={formatLongDate(today)}
         title={workout?.name ?? 'Progress'}
         subtitle={workout?.focus}
         badge={
-          workout ? (
+          // Runs and rest days have no sets — a "0/0 sets" pill would be noise.
+          workout?.kind === 'gym' ? (
             <SetsBadge completed={completedSets} total={totalSets(workout)} />
           ) : undefined
         }
@@ -82,72 +99,108 @@ export function Progress() {
         <div className="flex gap-3">
           <StatTile
             label="THIS WEEK"
-            value={`${sessionsThisWeek}/${stats?.weeklySessionTarget ?? 5}`}
+            value={`${sessionsThisWeek}/${target}`}
             unit="sessions"
           />
-          <StatTile
-            label="STREAK"
-            value={String(stats?.streakWeeks ?? 0)}
-            unit="weeks"
-          />
+          <StatTile label="STREAK" value={String(streak)} unit="weeks" />
         </div>
 
-        {tracked && (
-          <section className="bg-card rounded-2xl p-4 shadow-sm">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-semibold">{tracked.exerciseName}</h2>
-              <span className="text-muted-foreground text-xs">
-                last {history.length} weeks
-              </span>
-            </div>
-            <p className="mt-1 flex items-baseline gap-2">
-              <span className="text-3xl font-bold tabular-nums">
-                {latest} {tracked.unit}
-              </span>
-              <span className="text-primary text-sm font-medium tabular-nums">
-                {delta > 0 ? '+' : ''}
-                {delta} {tracked.unit}
-              </span>
-            </p>
-            <div className="mt-3">
-              <Sparkline
-                values={history.map((point) => point.weight)}
-                label={`${tracked.exerciseName} working weight over the last ${history.length} weeks, ending at ${latest} ${tracked.unit}`}
-              />
-            </div>
-          </section>
-        )}
+        <section className="bg-card rounded-2xl p-4 shadow-sm">
+          {trend ? (
+            <>
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-semibold">{trend.exerciseName}</h2>
+                <span className="text-muted-foreground text-xs">
+                  last {trend.points.length} sessions
+                </span>
+              </div>
+              <p className="mt-1 flex items-baseline gap-2">
+                <span className="text-3xl font-bold tabular-nums">
+                  {latest} {trend.unit}
+                </span>
+                <span
+                  className={cn(
+                    'text-sm font-medium tabular-nums',
+                    // A deload week is a drop, and colouring it green read as
+                    // progress. Only gains get the accent.
+                    delta > 0 ? 'text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {delta > 0 ? '+' : ''}
+                  {delta} {trend.unit}
+                </span>
+              </p>
+              <div className="mt-3">
+                <Sparkline
+                  values={trend.points.map((point) => point.weight)}
+                  label={`${trend.exerciseName} working weight over the last ${trend.points.length} sessions, ending at ${latest} ${trend.unit}`}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="font-semibold">No trend yet</h2>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Log the same lift across two sessions and its working weight
+                will chart here.
+              </p>
+            </>
+          )}
+        </section>
 
         <section className="bg-card divide-border divide-y rounded-2xl shadow-sm">
           <h2 className="sr-only">Recent sessions</h2>
-          {sessions?.map((session) => {
-            const sessionWorkout = getWorkout(session.workoutId)
-            if (!sessionWorkout) return null
-            const detail =
-              sessionWorkout.kind === 'run'
-                ? `${sessionWorkout.durationMinutes} min · ${sessionWorkout.effort}`
-                : `${sessionWorkout.exercises.length} exercises · ${totalSets(sessionWorkout)} sets`
+          {recent.length === 0 ? (
+            <p className="text-muted-foreground p-4 text-sm">
+              No completed sessions yet. Tick off a workout and it'll show up
+              here.
+            </p>
+          ) : (
+            recent.map((session) => {
+              const sessionWorkout = getWorkout(session.workoutId)
+              if (!sessionWorkout) return null
+              // Counts come from the session's own snapshot, so editing the
+              // plan doesn't rewrite what past sessions claim to have been.
+              const detail =
+                sessionWorkout.kind === 'run'
+                  ? `${sessionWorkout.durationMinutes} min · ${sessionWorkout.effort}`
+                  : `${session.plannedExerciseCount} exercises · ${completedSetCount(session)} sets`
 
-            return (
-              <div
-                key={session.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">
-                    {sessionWorkout.name}
-                  </p>
-                  <p className="text-muted-foreground text-sm">
-                    {formatRelativeDate(session.date, todayISO)}
+              return (
+                <div
+                  key={session.date}
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">
+                      {sessionWorkout.name}
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      {formatRelativeDate(session.date, today)}
+                    </p>
+                  </div>
+                  <p className="text-muted-foreground shrink-0 text-sm">
+                    {detail}
                   </p>
                 </div>
-                <p className="text-muted-foreground shrink-0 text-sm">
-                  {detail}
-                </p>
-              </div>
-            )
-          })}
+              )
+            })
+          )}
         </section>
+
+        {/*
+          With no backend this file is the only copy of the user's training
+          history, so an export is the sole protection against losing the device.
+        */}
+        <button
+          type="button"
+          onClick={() => downloadExport(sessions)}
+          disabled={Object.keys(sessions).length === 0}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex w-full items-center justify-center gap-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+        >
+          <Download className="size-4" aria-hidden="true" />
+          Export my data
+        </button>
       </div>
     </>
   )

@@ -8,6 +8,39 @@ export function parseISODate(iso: string): Date {
   return new Date(year, month - 1, day)
 }
 
+/**
+ * Local calendar date as "YYYY-MM-DD". Deliberately not `toISOString()`, which
+ * converts to UTC first and so reports tomorrow's date for anyone east of
+ * Greenwich late in the evening.
+ */
+export function toISODate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function getTodayISO(): string {
+  return toISODate(new Date())
+}
+
+/** Date arithmetic on local midnight, so DST transitions don't shift the day. */
+export function addDays(iso: string, days: number): string {
+  const date = parseISODate(iso)
+  date.setDate(date.getDate() + days)
+  return toISODate(date)
+}
+
+/** ISO weekday number: 1 = Monday … 7 = Sunday. */
+export function isoWeekday(iso: string): number {
+  return ((parseISODate(iso).getDay() + 6) % 7) + 1
+}
+
+/** The Monday of the week containing `iso`. */
+export function startOfWeekISO(iso: string): string {
+  return addDays(iso, -(isoWeekday(iso) - 1))
+}
+
 /** "Monday, July 20" */
 export function formatLongDate(iso: string): string {
   return parseISODate(iso).toLocaleDateString('en-US', {

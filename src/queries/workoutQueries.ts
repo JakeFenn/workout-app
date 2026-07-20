@@ -1,33 +1,36 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  exerciseProgress,
+  getWeekSchedule,
   getWorkout,
-  recentSessions,
-  streakWeeks,
-  weekSchedule,
   weeklySessionTarget,
   workouts,
-  type ExerciseProgress,
-  type SessionSummary,
   type ScheduledDay,
   type Workout,
 } from '@/data/workouts'
+import { getTodayISO } from '@/lib/date'
 
 /**
- * V1 has no API. Each fetcher resolves the static data as a promise so that
- * swapping in a real endpoint later is a one-line change inside the fetcher —
- * every call site and cache key stays as-is.
+ * React Query owns the static plan content only — exercises, the weekly
+ * schedule, targets. Logged sessions are user state and live in the Zustand
+ * store; derivations over them are in `lib/sessions.ts`.
+ *
+ * There is no API in V1, so each fetcher resolves static data as a promise.
+ * Swapping in a real endpoint later is a change inside the fetcher alone —
+ * query keys and call sites stay identical.
  */
 function resolve<T>(data: T): Promise<T> {
   return Promise.resolve(data)
 }
 
+/**
+ * Date-dependent queries carry the day in their key, so crossing midnight with
+ * the app open produces a cache miss and refetches rather than serving
+ * yesterday's week.
+ */
 export const workoutKeys = {
   all: ['workouts'] as const,
   detail: (id: string) => ['workouts', id] as const,
-  week: ['week'] as const,
-  progress: ['progress'] as const,
-  recentSessions: ['recent-sessions'] as const,
+  week: (today: string) => ['week', today] as const,
   stats: ['stats'] as const,
 }
 
@@ -46,35 +49,20 @@ export function useWorkout(id: string | undefined) {
   })
 }
 
-export function useWeekSchedule() {
+export function useWeekSchedule(today: string = getTodayISO()) {
   return useQuery<ScheduledDay[]>({
-    queryKey: workoutKeys.week,
-    queryFn: () => resolve(weekSchedule),
-  })
-}
-
-export function useExerciseProgress() {
-  return useQuery<ExerciseProgress[]>({
-    queryKey: workoutKeys.progress,
-    queryFn: () => resolve(exerciseProgress),
-  })
-}
-
-export function useRecentSessions() {
-  return useQuery<SessionSummary[]>({
-    queryKey: workoutKeys.recentSessions,
-    queryFn: () => resolve(recentSessions),
+    queryKey: workoutKeys.week(today),
+    queryFn: () => resolve(getWeekSchedule(today)),
   })
 }
 
 export interface TrainingStats {
   weeklySessionTarget: number
-  streakWeeks: number
 }
 
 export function useTrainingStats() {
   return useQuery<TrainingStats>({
     queryKey: workoutKeys.stats,
-    queryFn: () => resolve({ weeklySessionTarget, streakWeeks }),
+    queryFn: () => resolve({ weeklySessionTarget }),
   })
 }
