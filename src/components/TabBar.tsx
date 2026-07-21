@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { BarChart3, CalendarDays, Dumbbell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -9,6 +9,11 @@ const tabs = [
 ]
 
 export function TabBar() {
+  // `/day/:date` renders the workout screen, so keep that tab lit — NavLink's
+  // own matching would leave no tab active there.
+  const { pathname } = useLocation()
+  const viewingADay = pathname.startsWith('/day/')
+
   return (
     <nav className="border-border bg-background/95 shrink-0 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <ul className="grid grid-cols-3">
@@ -20,7 +25,7 @@ export function TabBar() {
               className={({ isActive }) =>
                 cn(
                   'flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors',
-                  isActive
+                  isActive || (viewingADay && to === '/')
                     ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground',
                 )

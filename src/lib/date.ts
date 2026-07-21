@@ -31,6 +31,17 @@ export function addDays(iso: string, days: number): string {
   return toISODate(date)
 }
 
+/**
+ * Whether a string is a real calendar date. The round-trip catches values that
+ * parse but roll over, like "2026-02-30" — relevant because the date arrives
+ * from the URL and is otherwise trusted.
+ */
+export function isValidISODate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const parsed = parseISODate(iso)
+  return !Number.isNaN(parsed.getTime()) && toISODate(parsed) === iso
+}
+
 /** ISO weekday number: 1 = Monday … 7 = Sunday. */
 export function isoWeekday(iso: string): number {
   return ((parseISODate(iso).getDay() + 6) % 7) + 1
@@ -71,12 +82,17 @@ export function formatDayOfMonth(iso: string): string {
   return String(parseISODate(iso).getDate())
 }
 
+/** "Jul 20" */
+export function formatMonthDay(iso: string): string {
+  return parseISODate(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
 /** "Jul 20 – Jul 26" */
 export function formatDateRange(startISO: string, endISO: string): string {
-  const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
-  const start = parseISODate(startISO).toLocaleDateString('en-US', options)
-  const end = parseISODate(endISO).toLocaleDateString('en-US', options)
-  return `${start} – ${end}`
+  return `${formatMonthDay(startISO)} – ${formatMonthDay(endISO)}`
 }
 
 /**

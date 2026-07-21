@@ -9,7 +9,9 @@ function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Workout />} />
+        <Route path="day/:date" element={<Workout />} />
         <Route path="week" element={<Week />} />
+        <Route path="week/:weekStart" element={<Week />} />
         <Route path="progress" element={<Progress />} />
       </Route>
     </Routes>

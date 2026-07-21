@@ -1,24 +1,39 @@
+import { Navigate, useParams } from 'react-router-dom'
 import { Moon, Timer } from 'lucide-react'
 import { ExerciseCard } from '@/components/ExerciseCard'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SetsBadge } from '@/components/SetsBadge'
 import { getTodayWorkoutId, totalSets } from '@/data/workouts'
-import { formatLongDate } from '@/lib/date'
+import { formatLongDate, isValidISODate, startOfWeekISO } from '@/lib/date'
 import { completedSetCount } from '@/lib/sessions'
 import { useAutoAdvanceExercises } from '@/hooks/useAutoAdvanceExercises'
 import { useToday } from '@/hooks/useToday'
 import { useWorkout } from '@/queries/workoutQueries'
 import { useWorkoutStore } from '@/store/workoutStore'
 
+/**
+ * Serves both the Workout tab (today) and `/day/:date` from the Week tab —
+ * the screens are identical apart from a back link, so this stays one
+ * component rather than two that drift apart.
+ */
 export function Workout() {
+  const { date: dateParam } = useParams()
   const today = useToday()
-  const workoutId = getTodayWorkoutId(today)
+
+  const date = dateParam ?? today
+  const isToday = date === today
+  const workoutId = getTodayWorkoutId(date)
 
   const { data: workout, isPending } = useWorkout(workoutId)
-  useAutoAdvanceExercises(today, workout)
+  useAutoAdvanceExercises(date, workout)
 
   const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
-  const completed = useWorkoutStore((s) => completedSetCount(s.sessions[today]))
+  const completed = useWorkoutStore((s) => completedSetCount(s.sessions[date]))
+
+  // The date comes from the URL, so a hand-typed or stale link could be junk.
+  if (dateParam && !isValidISODate(dateParam)) {
+    return <Navigate to="/" replace />
+  }
 
   // Storage is async on iOS; rendering before it resolves would flash an empty
   // workout over sets the user already logged.
@@ -33,9 +48,15 @@ export function Workout() {
   return (
     <>
       <ScreenHeader
-        eyebrow={formatLongDate(today)}
+        eyebrow={formatLongDate(date)}
         title={workout.name}
         subtitle={workout.focus}
+        // Back to the week this day belongs to, not whichever week is current.
+        back={
+          isToday
+            ? undefined
+            : { to: `/week/${startOfWeekISO(date)}`, label: 'Week' }
+        }
         badge={
           workout.kind === 'gym' ? (
             <SetsBadge completed={completed} total={totalSets(workout)} />
@@ -65,7 +86,7 @@ export function Workout() {
           workout.exercises.map((exercise, index) => (
             <ExerciseCard
               key={exercise.id}
-              date={today}
+              date={date}
               workoutId={workout.id}
               exercise={exercise}
               index={index}
