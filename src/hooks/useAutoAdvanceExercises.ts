@@ -1,34 +1,19 @@
 import { useEffect, useRef } from 'react'
 import type { Workout } from '@/data/workouts'
-import { setKey, useWorkoutStore, type Session } from '@/store/workoutStore'
+import { useWorkoutStore } from '@/store/workoutStore'
+import { isExerciseComplete } from '@/lib/sessions'
 
 /** Long enough to see the final set turn green before the card closes. */
 const AUTO_ADVANCE_DELAY_MS = 700
 
-function isExerciseComplete(
-  session: Session | undefined,
-  exerciseId: string,
-  setCount: number,
-) {
-  if (!session) return false
-  for (let i = 0; i < setCount; i++) {
-    if (!session.sets[setKey(exerciseId, i)]?.completed) return false
-  }
-  return true
-}
-
 /**
- * When every set of an exercise is ticked off, collapse that card and open the
- * next unfinished one after a short pause.
- *
- * Fires only on the transition into "complete", so re-opening a finished card
- * by hand doesn't get undone, and a workout that was already complete on load
- * doesn't advance on mount.
+ * Collapses a finished exercise and opens the next unfinished one. Fires only
+ * on the transition into complete, so reopening a card by hand isn't undone.
  */
-export function useAutoAdvanceExercises(
+export const useAutoAdvanceExercises = (
   date: string,
   workout: Workout | undefined,
-) {
+) => {
   const session = useWorkoutStore((s) => s.sessions[date])
   const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
   const setExerciseExpanded = useWorkoutStore((s) => s.setExerciseExpanded)
@@ -39,9 +24,8 @@ export function useAutoAdvanceExercises(
   const timers = useRef<number[]>([])
 
   useEffect(() => {
-    // Wait for storage. Taking the baseline while `sessions` is still empty
-    // would make every already-logged exercise look newly complete the instant
-    // hydration lands, collapsing the whole workout on open.
+    // Wait for storage: a baseline taken while sessions is empty would make
+    // every logged exercise look newly complete once hydration lands.
     if (!hasHydrated || !workout || workout.kind !== 'gym') return
 
     const complete = new Set(
@@ -65,8 +49,7 @@ export function useAutoAdvanceExercises(
       if (!complete.has(exercise.id) || previous.has(exercise.id)) continue
 
       const timer = window.setTimeout(() => {
-        // The user may have unticked a set during the pause — re-check against
-        // live state rather than the snapshot this effect closed over.
+        // Re-check live state: a set may have been unticked during the pause.
         const current = useWorkoutStore.getState().sessions[date]
         if (!isExerciseComplete(current, exercise.id, exercise.sets)) return
 

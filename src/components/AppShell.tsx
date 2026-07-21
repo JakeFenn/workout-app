@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react'
 import { TabBar } from '@/components/TabBar'
 import { useWorkoutStore } from '@/store/workoutStore'
 
-export function AppShell() {
+export const AppShell = () => {
   const hydrationError = useWorkoutStore((s) => s.hydrationError)
 
   return (

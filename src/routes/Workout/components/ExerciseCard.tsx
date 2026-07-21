@@ -1,9 +1,10 @@
 import { useId } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Exercise } from '@/data/workouts'
-import { SetRow } from '@/components/SetRow'
+import { SetRow } from '@/routes/Workout/components/SetRow'
+import { SetsBadge } from '@/components/SetsBadge'
 import { useWorkoutStore } from '@/store/workoutStore'
-import { completedSetCountForExercise } from '@/lib/sessions'
+import { completedSetCountForExercise, exerciseKey } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
 
 interface ExerciseCardProps {
@@ -13,28 +14,24 @@ interface ExerciseCardProps {
   index: number
 }
 
-export function ExerciseCard({
+export const ExerciseCard = ({
   date,
   workoutId,
   exercise,
   index,
-}: ExerciseCardProps) {
+}: ExerciseCardProps) => {
   const panelId = useId()
 
   // Untouched cards follow the positional default: first one open, rest closed.
   const defaultExpanded = index === 0
   const override = useWorkoutStore(
-    (s) => s.exerciseExpanded[`${workoutId}:${exercise.id}`],
+    (s) => s.exerciseExpanded[exerciseKey(workoutId, exercise.id)],
   )
   const expanded = override ?? defaultExpanded
   const toggleExpanded = useWorkoutStore((s) => s.toggleExerciseExpanded)
   const completedSets = useWorkoutStore((s) =>
     completedSetCountForExercise(s.sessions[date], exercise.id),
   )
-
-  // `>=` not `===`: if the plan's set count shrinks after a session was logged,
-  // the stored count can exceed it, and the card should still read as done.
-  const allDone = completedSets >= exercise.sets
 
   return (
     <section className="bg-card rounded-2xl shadow-sm">
@@ -58,16 +55,7 @@ export function ExerciseCard({
             </span>
           </span>
 
-          <span
-            className={cn(
-              'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums',
-              allDone
-                ? 'bg-accent text-accent-foreground'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {completedSets}/{exercise.sets}
-          </span>
+          <SetsBadge completed={completedSets} total={exercise.sets} compact />
 
           <ChevronDown
             aria-hidden="true"
@@ -79,12 +67,8 @@ export function ExerciseCard({
         </button>
       </h2>
 
-      {/*
-        Animating to a content-sized height needs a measurement pass unless the
-        row is a grid track: 0fr -> 1fr interpolates to the natural height on
-        its own. The panel stays mounted so it can transition, so `inert` takes
-        it out of the tab order and the accessibility tree while collapsed.
-      */}
+      {/* grid-rows 0fr -> 1fr animates to content height without measuring;
+          the panel stays mounted, so `inert` hides it while collapsed. */}
       <div
         id={panelId}
         inert={!expanded}

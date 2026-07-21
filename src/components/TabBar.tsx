@@ -8,7 +8,7 @@ const tabs = [
   { to: '/progress', label: 'Progress', icon: BarChart3, end: false },
 ]
 
-export function TabBar() {
+export const TabBar = () => {
   // `/day/:date` renders the workout screen, so keep that tab lit — NavLink's
   // own matching would leave no tab active there.
   const { pathname } = useLocation()

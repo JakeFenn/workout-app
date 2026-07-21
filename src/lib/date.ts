@@ -3,7 +3,7 @@
  * with `new Date(iso)` yields UTC midnight, which formats as the previous day in
  * negative-offset timezones — so build a local Date explicitly instead.
  */
-export function parseISODate(iso: string): Date {
+export const parseISODate = (iso: string): Date => {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
@@ -13,19 +13,19 @@ export function parseISODate(iso: string): Date {
  * converts to UTC first and so reports tomorrow's date for anyone east of
  * Greenwich late in the evening.
  */
-export function toISODate(date: Date): string {
+export const toISODate = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
 
-export function getTodayISO(): string {
+export const getTodayISO = (): string => {
   return toISODate(new Date())
 }
 
 /** Date arithmetic on local midnight, so DST transitions don't shift the day. */
-export function addDays(iso: string, days: number): string {
+export const addDays = (iso: string, days: number): string => {
   const date = parseISODate(iso)
   date.setDate(date.getDate() + days)
   return toISODate(date)
@@ -36,24 +36,24 @@ export function addDays(iso: string, days: number): string {
  * parse but roll over, like "2026-02-30" — relevant because the date arrives
  * from the URL and is otherwise trusted.
  */
-export function isValidISODate(iso: string): boolean {
+export const isValidISODate = (iso: string): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
   const parsed = parseISODate(iso)
   return !Number.isNaN(parsed.getTime()) && toISODate(parsed) === iso
 }
 
 /** ISO weekday number: 1 = Monday … 7 = Sunday. */
-export function isoWeekday(iso: string): number {
+export const isoWeekday = (iso: string): number => {
   return ((parseISODate(iso).getDay() + 6) % 7) + 1
 }
 
 /** The Monday of the week containing `iso`. */
-export function startOfWeekISO(iso: string): string {
+export const startOfWeekISO = (iso: string): string => {
   return addDays(iso, -(isoWeekday(iso) - 1))
 }
 
 /** "Monday, July 20" */
-export function formatLongDate(iso: string): string {
+export const formatLongDate = (iso: string): string => {
   return parseISODate(iso).toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
@@ -62,7 +62,7 @@ export function formatLongDate(iso: string): string {
 }
 
 /** "Mon, Jul 20" */
-export function formatShortDate(iso: string): string {
+export const formatShortDate = (iso: string): string => {
   return parseISODate(iso).toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -71,19 +71,19 @@ export function formatShortDate(iso: string): string {
 }
 
 /** "MON" */
-export function formatWeekdayAbbrev(iso: string): string {
+export const formatWeekdayAbbrev = (iso: string): string => {
   return parseISODate(iso)
     .toLocaleDateString('en-US', { weekday: 'short' })
     .toUpperCase()
 }
 
 /** "20" */
-export function formatDayOfMonth(iso: string): string {
+export const formatDayOfMonth = (iso: string): string => {
   return String(parseISODate(iso).getDate())
 }
 
 /** "Jul 20" */
-export function formatMonthDay(iso: string): string {
+export const formatMonthDay = (iso: string): string => {
   return parseISODate(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -91,14 +91,14 @@ export function formatMonthDay(iso: string): string {
 }
 
 /** "Jul 20 – Jul 26" */
-export function formatDateRange(startISO: string, endISO: string): string {
+export const formatDateRange = (startISO: string, endISO: string): string => {
   return `${formatMonthDay(startISO)} – ${formatMonthDay(endISO)}`
 }
 
 /**
  * Relative label for recent sessions: "Today" / "Yesterday", else "Mon, Jul 20".
  */
-export function formatRelativeDate(iso: string, today: string): string {
+export const formatRelativeDate = (iso: string, today: string): string => {
   const days = Math.round(
     (parseISODate(today).getTime() - parseISODate(iso).getTime()) / 86_400_000,
   )

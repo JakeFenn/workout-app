@@ -11,13 +11,13 @@ interface ScreenHeaderProps {
   back?: { to: string; label: string }
 }
 
-export function ScreenHeader({
+export const ScreenHeader = ({
   eyebrow,
   title,
   subtitle,
   badge,
   back,
-}: ScreenHeaderProps) {
+}: ScreenHeaderProps) => {
   return (
     <header className="px-5 pt-4 pb-3">
       {back ? (

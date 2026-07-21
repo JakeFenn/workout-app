@@ -14,7 +14,7 @@ import { getTodayISO } from '@/lib/date'
  */
 const MIDNIGHT_POLL_MS = 60_000
 
-export function useToday(): string {
+export const useToday = (): string => {
   const [today, setToday] = useState(getTodayISO)
 
   useEffect(() => {

@@ -2,8 +2,14 @@ import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SetsBadge } from '@/components/SetsBadge'
-import { Sparkline } from '@/components/Sparkline'
-import { getTodayWorkoutId, getWorkout, totalSets } from '@/data/workouts'
+import { Sparkline } from '@/routes/Progress/components/Sparkline'
+import { StatTile } from '@/routes/Progress/components/StatTile'
+import {
+  getTodayWorkoutId,
+  getWorkout,
+  totalSets,
+  weeklySessionTarget,
+} from '@/data/workouts'
 import { formatLongDate, formatRelativeDate, startOfWeekISO } from '@/lib/date'
 import { downloadExport } from '@/lib/export'
 import { useToday } from '@/hooks/useToday'
@@ -18,30 +24,10 @@ import { useTrainingStats, useWorkout } from '@/queries/workoutQueries'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
-function StatTile({
-  label,
-  value,
-  unit,
-}: {
-  label: string
-  value: string
-  unit: string
-}) {
-  return (
-    <div className="bg-card flex-1 rounded-2xl p-4 shadow-sm">
-      <p className="text-muted-foreground text-[11px] font-medium tracking-wide">
-        {label}
-      </p>
-      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
-      <p className="text-muted-foreground text-sm">{unit}</p>
-    </div>
-  )
-}
-
 /** Points shown in the trend chart; more than this and the line turns to noise. */
 const TREND_WINDOW = 8
 
-export function Progress() {
+export const Progress = () => {
   const today = useToday()
   const workoutId = getTodayWorkoutId(today)
 
@@ -51,7 +37,7 @@ export function Progress() {
   const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
   const sessions = useWorkoutStore((s) => s.sessions)
 
-  const target = stats?.weeklySessionTarget ?? 5
+  const target = stats?.weeklySessionTarget ?? weeklySessionTarget
   const completedSets = completedSetCount(sessions[today])
 
   // Each of these walks every session; without memoisation they'd re-run on

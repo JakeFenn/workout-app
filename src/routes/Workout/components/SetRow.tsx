@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Check, Minus, Plus } from 'lucide-react'
 import type { Exercise } from '@/data/workouts'
-import { setKey, useWorkoutStore } from '@/store/workoutStore'
+import { useWorkoutStore } from '@/store/workoutStore'
+import { setKey } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
 
 interface SetRowProps {
@@ -11,7 +12,7 @@ interface SetRowProps {
   setIndex: number
 }
 
-export function SetRow({ date, workoutId, exercise, setIndex }: SetRowProps) {
+export const SetRow = ({ date, workoutId, exercise, setIndex }: SetRowProps) => {
   const defaults = {
     weight: exercise.targetWeight,
     reps: exercise.targetReps,
@@ -27,12 +28,8 @@ export function SetRow({ date, workoutId, exercise, setIndex }: SetRowProps) {
 
   const { weight, reps, completed } = logged ?? { ...defaults, completed: false }
 
-  /**
-   * The field is held locally while being edited so it can be emptied. Feeding
-   * the store directly turned a cleared field into `Number('') === 0`, which
-   * snapped the input to "0" mid-edit and could log a phantom 0kg set into the
-   * weight history.
-   */
+  // Held locally while editing so the field can be emptied; writing straight to
+  // the store turned a cleared field into 0.
   const [draft, setDraft] = useState<string | null>(null)
   useEffect(() => setDraft(null), [weight])
 

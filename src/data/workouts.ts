@@ -244,7 +244,7 @@ export const weeklyPlan: Record<number, string> = {
 }
 
 /** The Monday-first week containing `todayIso`, with real dates. */
-export function getWeekSchedule(todayIso: string): ScheduledDay[] {
+export const getWeekSchedule = (todayIso: string): ScheduledDay[] => {
   const monday = startOfWeekISO(todayIso)
   return Array.from({ length: 7 }, (_, offset) => {
     const date = addDays(monday, offset)
@@ -253,18 +253,24 @@ export function getWeekSchedule(todayIso: string): ScheduledDay[] {
 }
 
 /** Whatever the plan calls for on `todayIso` — may well be a rest day. */
-export function getTodayWorkoutId(todayIso: string): string {
+export const getTodayWorkoutId = (todayIso: string): string => {
   return weeklyPlan[isoWeekday(todayIso)]
 }
 
 /** Weekly session target used by the "This week" stat tile. */
 export const weeklySessionTarget = 5
 
-export function getWorkout(id: string): Workout | undefined {
-  return workouts.find((w) => w.id === id)
+// Indexed once at module load. `getWorkout` is called per day inside the streak
+// walk, which can span hundreds of weeks — a linear scan there multiplies out.
+const workoutsById: Record<string, Workout> = Object.fromEntries(
+  workouts.map((workout) => [workout.id, workout]),
+)
+
+export const getWorkout = (id: string): Workout | undefined => {
+  return workoutsById[id]
 }
 
 /** Total sets across a workout — the denominator in the "26/26 sets" badge. */
-export function totalSets(workout: Workout): number {
+export const totalSets = (workout: Workout): number => {
   return workout.exercises.reduce((sum, ex) => sum + ex.sets, 0)
 }

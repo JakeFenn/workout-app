@@ -1,11 +1,7 @@
-import type { Session } from '@/store/workoutStore'
+import type { Session } from '@/lib/sessions'
 import { getTodayISO } from '@/lib/date'
 
-/**
- * Flattened export shape: one row per logged set. Deliberately not the store's
- * internal keyed-map layout — rows survive a change of storage engine and drop
- * straight into a spreadsheet or a SQL table.
- */
+/** One row per logged set — flattened, not the store's keyed-map layout. */
 interface ExportRow {
   date: string
   workoutId: string
@@ -28,7 +24,7 @@ interface ExportFile {
   sets: ExportRow[]
 }
 
-export function buildExport(sessions: Record<string, Session>): ExportFile {
+export const buildExport = (sessions: Record<string, Session>): ExportFile => {
   const ordered = Object.values(sessions).sort((a, b) =>
     a.date.localeCompare(b.date),
   )
@@ -61,7 +57,7 @@ export function buildExport(sessions: Record<string, Session>): ExportFile {
  * download link does nothing useful inside iOS WKWebView, then falls back to a
  * normal download on desktop browsers.
  */
-export async function downloadExport(sessions: Record<string, Session>) {
+export const downloadExport = async (sessions: Record<string, Session>) => {
   const json = JSON.stringify(buildExport(sessions), null, 2)
   // Local date, to match every other date in the app — `toISOString()` would
   // name the file with tomorrow's date for anyone east of Greenwich at night.

@@ -1,10 +1,10 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
-import { Workout } from '@/routes/Workout'
-import { Week } from '@/routes/Week'
-import { Progress } from '@/routes/Progress'
+import { Workout } from '@/routes/Workout/workout'
+import { Week } from '@/routes/Week/week'
+import { Progress } from '@/routes/Progress/progress'
 
-function App() {
+const App = () => {
   return (
     <Routes>
       <Route element={<AppShell />}>
