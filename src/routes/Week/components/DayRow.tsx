@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
-import { getWorkout, type ScheduledDay } from "@/data/workouts";
-import { formatDayOfMonth, formatWeekdayAbbrev } from "@/lib/date";
+import { Check, Pencil } from "lucide-react";
+import { lookupWorkout, type ScheduledDay } from "@/data/workouts";
+import { formatDayOfMonth, formatWeekdayAbbrev, isoWeekday } from "@/lib/date";
 import { dayStatus, isSessionComplete } from "@/lib/sessions";
+import { usePlanStore } from "@/store/planStore";
 import { useWorkoutStore } from "@/store/workoutStore";
 import { cn } from "@/lib/utils";
 
@@ -12,13 +13,17 @@ interface DayRowProps {
 }
 
 export const DayRow = ({ day, today }: DayRowProps) => {
-  const workout = getWorkout(day.workoutId);
+  const workout = usePlanStore((s) => lookupWorkout(s.weeklyPlan, day.workoutId));
   const session = useWorkoutStore((s) => s.sessions[day.date]);
   const toggleSessionFinished = useWorkoutStore((s) => s.toggleSessionFinished);
 
   if (!workout) return null;
 
   const isRest = workout.kind === "rest";
+  // Set up via the wizard with just a kind and no exercises yet — flag it
+  // here rather than everywhere else, since a fully-built day doesn't need
+  // a standing edit control on the list.
+  const needsSetup = workout.kind === "gym" && workout.exercises.length === 0;
   const complete = isSessionComplete(session);
   const status = dayStatus(session, workout, day.date, today);
 
@@ -48,6 +53,16 @@ export const DayRow = ({ day, today }: DayRowProps) => {
           </span>
         </span>
       </Link>
+
+      {needsSetup && (
+        <Link
+          to={`/week/edit/${isoWeekday(day.date)}`}
+          aria-label={`Add exercises to ${workout.name}`}
+          className="border-control-border text-muted-foreground hover:text-foreground hover:border-primary focus-visible:ring-ring mr-1 flex size-8 shrink-0 items-center justify-center rounded-[9px] border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Pencil className="size-3.5" aria-hidden="true" />
+        </Link>
+      )}
 
       <button
         type="button"

@@ -10,6 +10,7 @@ import {
 } from "@/lib/date";
 import { useToday } from "@/hooks/useToday";
 import { useWeekSchedule } from "@/queries/workoutQueries";
+import { usePlanStore } from "@/store/planStore";
 import { useWorkoutStore } from "@/store/workoutStore";
 
 export const Week = () => {
@@ -24,6 +25,7 @@ export const Week = () => {
 
   const { data: schedule, isPending } = useWeekSchedule(weekStart);
   const hasHydrated = useWorkoutStore((s) => s.hasHydrated);
+  const planIsEmpty = usePlanStore((s) => Object.keys(s.weeklyPlan).length === 0);
 
   if (weekParam && !isValidISODate(weekParam)) {
     return <Navigate to="/week" replace />;
@@ -93,11 +95,34 @@ export const Week = () => {
         </div>
       </header>
 
-      <ul className="space-y-2 px-5 pb-6">
-        {schedule.map((day) => (
-          <DayRow key={day.date} day={day} today={today} />
-        ))}
-      </ul>
+      <div className="px-5 pb-6">
+        {planIsEmpty && (
+          <p className="text-muted-foreground mb-3 text-sm">
+            Nothing planned yet.{" "}
+            <Link
+              to="/week/setup"
+              className="text-primary font-medium underline-offset-2 hover:underline"
+            >
+              Set up your week
+            </Link>{" "}
+            to get started.
+          </p>
+        )}
+        <ul className="space-y-2">
+          {schedule.map((day) => (
+            <DayRow key={day.date} day={day} today={today} />
+          ))}
+        </ul>
+
+        {!planIsEmpty && (
+          <Link
+            to="/week/setup"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mt-3 flex w-full items-center justify-center gap-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            Rebuild your week
+          </Link>
+        )}
+      </div>
     </>
   );
 }

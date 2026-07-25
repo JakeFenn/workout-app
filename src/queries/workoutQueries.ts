@@ -1,51 +1,42 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import {
   getWeekSchedule,
-  getWorkout,
-  weeklySessionTarget,
+  lookupWorkout,
   type ScheduledDay,
   type Workout,
 } from '@/data/workouts'
 import { getTodayISO } from '@/lib/date'
+import { usePlanStore } from '@/store/planStore'
 
 /**
- * Wraps the static plan content only; logged sessions live in the Zustand
- * store. No API in V1, so each fetcher resolves static data as a promise —
- * swapping in a real endpoint is a change inside the fetcher alone.
+ * Plan data now lives in a reactive local store (no real fetch involved), so
+ * these are plain selector hooks rather than react-query — but they keep the
+ * `{ data, isPending }` shape so screens built against that contract don't
+ * need to change. `isPending` mirrors `planStore`'s hydration, which matters:
+ * a mutation that fires before hydration completes can permanently corrupt
+ * that day's session (see `newSession` in `workoutStore.ts`).
  */
-const resolve = <T>(data: T): Promise<T> => {
-  return Promise.resolve(data)
+
+export const useWorkout = (id: string | undefined): { data: Workout | undefined; isPending: boolean } => {
+  const hasHydrated = usePlanStore((s) => s.hasHydrated)
+  const workout = usePlanStore((s) => (id ? lookupWorkout(s.weeklyPlan, id) : undefined))
+  return { data: workout, isPending: !hasHydrated }
 }
 
-/** Date-dependent keys carry the day, so crossing midnight misses the cache. */
-export const workoutKeys = {
-  detail: (id: string) => ['workouts', id] as const,
-  week: (today: string) => ['week', today] as const,
-  stats: ['stats'] as const,
-}
-
-export const useWorkout = (id: string | undefined) => {
-  return useQuery<Workout | undefined>({
-    queryKey: workoutKeys.detail(id ?? ''),
-    queryFn: () => resolve(id ? getWorkout(id) : undefined),
-    enabled: Boolean(id),
-  })
-}
-
-export const useWeekSchedule = (today: string = getTodayISO()) => {
-  return useQuery<ScheduledDay[]>({
-    queryKey: workoutKeys.week(today),
-    queryFn: () => resolve(getWeekSchedule(today)),
-  })
-}
-
-export interface TrainingStats {
-  weeklySessionTarget: number
-}
-
-export const useTrainingStats = () => {
-  return useQuery<TrainingStats>({
-    queryKey: workoutKeys.stats,
-    queryFn: () => resolve({ weeklySessionTarget }),
-  })
+export const useWeekSchedule = (
+  today: string = getTodayISO(),
+): { data: ScheduledDay[] | undefined; isPending: boolean } => {
+  const hasHydrated = usePlanStore((s) => s.hasHydrated)
+  // `weeklyPlan` itself is a stable reference (zustand only replaces it on a
+  // real mutation), so this selector is safe. Deriving the schedule array
+  // *inside* the selector isn't — `getWeekSchedule` allocates a new array on
+  // every call, and a selector whose result changes reference every render
+  // makes `useSyncExternalStore` re-render forever. Doing that derivation in
+  // `useMemo` instead keeps it stable across renders where nothing changed.
+  const weeklyPlan = usePlanStore((s) => s.weeklyPlan)
+  const schedule = useMemo(
+    () => getWeekSchedule(weeklyPlan, today),
+    [weeklyPlan, today],
+  )
+  return { data: schedule, isPending: !hasHydrated }
 }

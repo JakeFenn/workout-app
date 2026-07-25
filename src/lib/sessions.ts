@@ -1,4 +1,4 @@
-import { getWorkout, totalSets, type Workout } from '@/data/workouts'
+import { lookupWorkout, totalSets, type WeeklyPlan, type Workout } from '@/data/workouts'
 import { addDays, startOfWeekISO } from '@/lib/date'
 
 /** A set the user has touched; `completed` marks it done, not presence. */
@@ -87,6 +87,7 @@ export const completedSessions = (
 export const sessionsCompletedInWeek = (
   sessions: Record<string, Session>,
   weekStartISO: string,
+  weeklyPlan: WeeklyPlan,
 ): number => {
   let count = 0
   for (let offset = 0; offset < 7; offset++) {
@@ -94,7 +95,7 @@ export const sessionsCompletedInWeek = (
     if (
       session &&
       isSessionComplete(session) &&
-      getWorkout(session.workoutId)?.kind !== 'rest'
+      lookupWorkout(weeklyPlan, session.workoutId)?.kind !== 'rest'
     ) {
       count++
     }
@@ -110,16 +111,17 @@ export const streakWeeks = (
   sessions: Record<string, Session>,
   target: number,
   todayISO: string,
+  weeklyPlan: WeeklyPlan,
 ): number => {
   let weekStart = startOfWeekISO(todayISO)
   let streak = 0
 
-  if (sessionsCompletedInWeek(sessions, weekStart) >= target) streak++
+  if (sessionsCompletedInWeek(sessions, weekStart, weeklyPlan) >= target) streak++
   weekStart = addDays(weekStart, -7)
 
   // Bounded so a corrupt store can't spin forever.
   for (let i = 0; i < 520; i++) {
-    if (sessionsCompletedInWeek(sessions, weekStart) < target) break
+    if (sessionsCompletedInWeek(sessions, weekStart, weeklyPlan) < target) break
     streak++
     weekStart = addDays(weekStart, -7)
   }
@@ -163,12 +165,13 @@ export const exerciseHistory = (
 /** Exercises with 2+ data points, most-logged first. One pass over sessions. */
 export const chartableExercises = (
   sessions: Record<string, Session>,
+  weeklyPlan: WeeklyPlan,
 ): ExerciseHistory[] => {
   const names = new Map<string, string>()
   const points = new Map<string, ExerciseHistoryPoint[]>()
 
   for (const session of Object.values(sessions)) {
-    for (const exercise of getWorkout(session.workoutId)?.exercises ?? []) {
+    for (const exercise of lookupWorkout(weeklyPlan, session.workoutId)?.exercises ?? []) {
       names.set(exercise.id, exercise.name)
     }
 

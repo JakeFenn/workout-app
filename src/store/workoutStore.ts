@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
-import { Preferences } from '@capacitor/preferences'
-import { getWorkout, totalSets } from '@/data/workouts'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { capacitorStorage } from '@/lib/persistedStorage'
+import { lookupWorkout, totalSets } from '@/data/workouts'
+import { usePlanStore } from '@/store/planStore'
 import {
   completedSetCount,
   exerciseKey,
@@ -12,7 +13,7 @@ import {
 } from '@/lib/sessions'
 
 const newSession = (date: string, workoutId: string): Session => {
-  const workout = getWorkout(workoutId)
+  const workout = lookupWorkout(usePlanStore.getState().weeklyPlan, workoutId)
   return {
     date,
     workoutId,
@@ -73,45 +74,6 @@ interface WorkoutState {
     exerciseId: string,
     expanded: boolean,
   ) => void
-}
-
-const WRITE_DEBOUNCE_MS = 400
-
-// Each mutation persists the whole store, so writes are coalesced and flushed
-// on hide/unload rather than re-serialising the history on every tap.
-let pendingWrite: { key: string; value: string } | null = null
-let writeTimer: number | undefined
-
-const flushWrite = async () => {
-  if (writeTimer !== undefined) {
-    clearTimeout(writeTimer)
-    writeTimer = undefined
-  }
-  const write = pendingWrite
-  pendingWrite = null
-  if (write) await Preferences.set(write)
-}
-
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushWrite()
-  })
-  window.addEventListener('pagehide', () => void flushWrite())
-}
-
-// UserDefaults on iOS (backed up, not evicted under pressure, unlike WKWebView
-// localStorage); falls back to localStorage on web.
-const capacitorStorage: StateStorage = {
-  getItem: async (name) => (await Preferences.get({ key: name })).value,
-  setItem: (name, value) => {
-    pendingWrite = { key: name, value }
-    if (writeTimer !== undefined) clearTimeout(writeTimer)
-    writeTimer = window.setTimeout(() => void flushWrite(), WRITE_DEBOUNCE_MS)
-  },
-  removeItem: async (name) => {
-    pendingWrite = null
-    await Preferences.remove({ key: name })
-  },
 }
 
 /** Creates the session on first interaction, then applies `update` to one set. */

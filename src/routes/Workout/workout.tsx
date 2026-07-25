@@ -1,14 +1,15 @@
-import { Navigate, useParams } from 'react-router-dom'
-import { Check, Moon, Timer } from 'lucide-react'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { Check, ClipboardList, Dumbbell, Moon, Pencil, Plus, Timer } from 'lucide-react'
 import { ExerciseCard } from '@/routes/Workout/components/ExerciseCard'
 import { ScreenHeader } from '@/components/ScreenHeader'
 import { SetsBadge } from '@/components/SetsBadge'
 import { getTodayWorkoutId, totalSets } from '@/data/workouts'
-import { formatLongDate, isValidISODate, startOfWeekISO } from '@/lib/date'
+import { formatLongDate, isoWeekday, isValidISODate, startOfWeekISO } from '@/lib/date'
 import { completedSetCount, isSessionComplete } from '@/lib/sessions'
 import { useAutoAdvanceExercises } from '@/hooks/useAutoAdvanceExercises'
 import { useToday } from '@/hooks/useToday'
 import { useWorkout } from '@/queries/workoutQueries'
+import { usePlanStore } from '@/store/planStore'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +24,9 @@ export const Workout = () => {
 
   const date = dateParam ?? today
   const isToday = date === today
-  const workoutId = getTodayWorkoutId(date)
+  const weeklyPlan = usePlanStore((s) => s.weeklyPlan)
+  const workoutId = getTodayWorkoutId(weeklyPlan, date)
+  const planIsEmpty = Object.keys(weeklyPlan).length === 0
 
   const { data: workout, isPending } = useWorkout(workoutId)
   useAutoAdvanceExercises(date, workout)
@@ -34,6 +37,7 @@ export const Workout = () => {
     isSessionComplete(s.sessions[date]),
   )
   const toggleSessionFinished = useWorkoutStore((s) => s.toggleSessionFinished)
+  const editLink = `/week/edit/${isoWeekday(date)}`
 
   // The date comes from the URL, so a hand-typed or stale link could be junk.
   if (dateParam && !isValidISODate(dateParam)) {
@@ -70,7 +74,22 @@ export const Workout = () => {
       />
 
       <div className="space-y-3 px-5 pb-6">
-        {workout.kind === 'rest' ? (
+        {planIsEmpty ? (
+          <section className="bg-card rounded-2xl p-5 shadow-sm">
+            <ClipboardList className="text-primary size-6" />
+            <p className="mt-3 text-lg font-bold">Build your first workout</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              You haven't set anything up yet. We'll walk you through your
+              week, day by day — just workout, run, or rest to start.
+            </p>
+            <Link
+              to="/week/setup"
+              className="bg-primary text-primary-foreground focus-visible:ring-ring focus-visible:ring-offset-background mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              Set up your week
+            </Link>
+          </section>
+        ) : workout.kind === 'rest' ? (
           <section className="bg-card rounded-2xl p-5 shadow-sm">
             <Moon className="text-primary size-6" />
             <p className="mt-3 text-lg font-bold">Nothing scheduled</p>
@@ -78,6 +97,13 @@ export const Workout = () => {
               Rest, or something light — a walk, mobility work, an easy bike.
               This is when the week's adaptations actually happen.
             </p>
+            <Link
+              to={editLink}
+              className="border-control-border hover:border-primary focus-visible:ring-ring focus-visible:ring-offset-background mt-4 flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add a workout
+            </Link>
           </section>
         ) : workout.kind === 'run' ? (
           <section className="bg-card rounded-2xl p-5 shadow-sm">
@@ -108,17 +134,48 @@ export const Workout = () => {
               <Check className="size-4" strokeWidth={3} aria-hidden="true" />
               {sessionComplete ? 'Completed' : 'Mark complete'}
             </button>
+            <Link
+              to={editLink}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mt-2 flex w-full items-center justify-center gap-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              Edit workout
+            </Link>
+          </section>
+        ) : workout.exercises.length === 0 ? (
+          <section className="bg-card rounded-2xl p-5 shadow-sm">
+            <Dumbbell className="text-primary size-6" />
+            <p className="mt-3 text-lg font-bold">No exercises yet</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              You marked this as a workout day but haven't added exercises.
+            </p>
+            <Link
+              to={editLink}
+              className="border-control-border hover:border-primary focus-visible:ring-ring focus-visible:ring-offset-background mt-4 flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add exercises
+            </Link>
           </section>
         ) : (
-          workout.exercises.map((exercise, index) => (
-            <ExerciseCard
-              key={exercise.id}
-              date={date}
-              workoutId={workout.id}
-              exercise={exercise}
-              index={index}
-            />
-          ))
+          <>
+            {workout.exercises.map((exercise, index) => (
+              <ExerciseCard
+                key={exercise.id}
+                date={date}
+                workoutId={workout.id}
+                exercise={exercise}
+                index={index}
+              />
+            ))}
+            <Link
+              to={editLink}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex w-full items-center justify-center gap-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              Edit workout
+            </Link>
+          </>
         )}
       </div>
     </>

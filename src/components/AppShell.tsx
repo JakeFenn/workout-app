@@ -1,10 +1,15 @@
 import { Outlet } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { TabBar } from '@/components/TabBar'
+import { usePlanStore } from '@/store/planStore'
 import { useWorkoutStore } from '@/store/workoutStore'
 
 export const AppShell = () => {
-  const hydrationError = useWorkoutStore((s) => s.hydrationError)
+  // A failed plan read is at least as serious as a failed session read — it
+  // risks silently wiping a user-built plan — so both stores are checked.
+  const sessionHydrationError = useWorkoutStore((s) => s.hydrationError)
+  const planHydrationError = usePlanStore((s) => s.hydrationError)
+  const hydrationError = sessionHydrationError ?? planHydrationError
 
   return (
     <div className="bg-background mx-auto flex h-[100dvh] w-full max-w-md flex-col">

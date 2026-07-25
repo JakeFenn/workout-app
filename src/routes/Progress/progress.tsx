@@ -6,7 +6,7 @@ import { Sparkline } from '@/routes/Progress/components/Sparkline'
 import { StatTile } from '@/routes/Progress/components/StatTile'
 import {
   getTodayWorkoutId,
-  getWorkout,
+  lookupWorkout,
   totalSets,
   weeklySessionTarget,
 } from '@/data/workouts'
@@ -20,7 +20,8 @@ import {
   sessionsCompletedInWeek,
   streakWeeks,
 } from '@/lib/sessions'
-import { useTrainingStats, useWorkout } from '@/queries/workoutQueries'
+import { useWorkout } from '@/queries/workoutQueries'
+import { usePlanStore } from '@/store/planStore'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
@@ -29,27 +30,31 @@ const TREND_WINDOW = 8
 
 export const Progress = () => {
   const today = useToday()
-  const workoutId = getTodayWorkoutId(today)
+  const weeklyPlan = usePlanStore((s) => s.weeklyPlan)
+  const workoutId = getTodayWorkoutId(weeklyPlan, today)
 
   const { data: workout } = useWorkout(workoutId)
-  const { data: stats } = useTrainingStats()
 
   const hasHydrated = useWorkoutStore((s) => s.hasHydrated)
   const sessions = useWorkoutStore((s) => s.sessions)
 
-  const target = stats?.weeklySessionTarget ?? weeklySessionTarget
+  const target = weeklySessionTarget
   const completedSets = completedSetCount(sessions[today])
 
   // Each of these walks every session; without memoisation they'd re-run on
   // every render, including one per keystroke while a set is being edited.
   const { sessionsThisWeek, streak, charts, recent } = useMemo(
     () => ({
-      sessionsThisWeek: sessionsCompletedInWeek(sessions, startOfWeekISO(today)),
-      streak: streakWeeks(sessions, target, today),
-      charts: chartableExercises(sessions),
+      sessionsThisWeek: sessionsCompletedInWeek(
+        sessions,
+        startOfWeekISO(today),
+        weeklyPlan,
+      ),
+      streak: streakWeeks(sessions, target, today, weeklyPlan),
+      charts: chartableExercises(sessions, weeklyPlan),
       recent: completedSessions(sessions).slice(0, 4),
     }),
-    [sessions, target, today],
+    [sessions, target, today, weeklyPlan],
   )
 
   // Null means "no explicit pick" — fall back to the most-logged lift, which
@@ -175,7 +180,7 @@ export const Progress = () => {
             </p>
           ) : (
             recent.map((session) => {
-              const sessionWorkout = getWorkout(session.workoutId)
+              const sessionWorkout = lookupWorkout(weeklyPlan, session.workoutId)
               if (!sessionWorkout) return null
               // Counts come from the session's own snapshot, so editing the
               // plan doesn't rewrite what past sessions claim to have been.
