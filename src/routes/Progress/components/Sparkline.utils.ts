@@ -3,21 +3,17 @@ export const SPARKLINE_HEIGHT = 80
 const PADDING = 4
 
 export interface SparklineGeometry {
-  /** SVG path for the trend line. */
   line: string
-  /** Same path closed along the baseline, for the gradient fill. */
   area: string
   lastX: number
   lastY: number
 }
 
-/** Null for fewer than two points — one point is not a line. */
 export const buildSparkline = (values: number[]): SparklineGeometry | null => {
   if (values.length < 2) return null
 
   const min = Math.min(...values)
   const max = Math.max(...values)
-  // A flat series would divide by zero — pin it to the vertical middle instead.
   const span = max - min
 
   const points = values.map((value, i) => {

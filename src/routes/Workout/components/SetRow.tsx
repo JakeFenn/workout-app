@@ -18,7 +18,6 @@ export const SetRow = ({ date, workoutId, exercise, setIndex }: SetRowProps) => 
     reps: exercise.targetReps,
   }
 
-  // Subscribe to this set's slice only, so toggling one row doesn't re-render the rest.
   const logged = useWorkoutStore(
     (s) => s.sessions[date]?.sets[setKey(exercise.id, setIndex)],
   )
@@ -28,15 +27,13 @@ export const SetRow = ({ date, workoutId, exercise, setIndex }: SetRowProps) => 
 
   const { weight, reps, completed } = logged ?? { ...defaults, completed: false }
 
-  // Held locally while editing so the field can be emptied; writing straight to
-  // the store turned a cleared field into 0.
   const [draft, setDraft] = useState<string | null>(null)
   useEffect(() => setDraft(null), [weight])
 
   const commitWeight = (raw: string) => {
     const parsed = Number(raw)
     if (raw.trim() === '' || Number.isNaN(parsed)) {
-      setDraft(null) // Revert to the stored value.
+      setDraft(null)
       return
     }
     setWeight(date, workoutId, exercise.id, setIndex, parsed, defaults)

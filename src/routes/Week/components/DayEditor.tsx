@@ -24,8 +24,6 @@ interface NumberFieldProps {
   min?: number
 }
 
-/** Draft held locally so the field can be emptied while typing — writing
- * straight to state turns a cleared field into 0, same pitfall `SetRow` avoids. */
 const NumberField = ({ label, value, onCommit, min = 0 }: NumberFieldProps) => {
   const [draft, setDraft] = useState<string | null>(null)
   useEffect(() => setDraft(null), [value])
@@ -54,14 +52,14 @@ const NumberField = ({ label, value, onCommit, min = 0 }: NumberFieldProps) => {
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
-        className="border-control-border focus-visible:ring-ring bg-background rounded-lg border px-2.5 py-1.5 text-sm font-semibold tabular-nums focus-visible:ring-2 focus-visible:outline-none"
+        className="border-control-border focus-visible:ring-ring bg-background rounded-lg border px-2.5 py-1.5 text-base font-semibold tabular-nums focus-visible:ring-2 focus-visible:outline-none"
       />
     </label>
   )
 }
 
 const textInputClass =
-  'border-control-border focus-visible:ring-ring bg-background w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none'
+  'border-control-border focus-visible:ring-ring bg-background w-full rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none'
 
 export const DayEditor = () => {
   const { weekday: weekdayParam } = useParams()
@@ -81,7 +79,6 @@ export const DayEditor = () => {
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [durationMinutes, setDurationMinutes] = useState(30)
   const [effort, setEffort] = useState('')
-  // Guards against the load effect wiping in-progress edits on an unrelated re-render.
   const [initializedFor, setInitializedFor] = useState<number | null>(null)
 
   useEffect(() => {

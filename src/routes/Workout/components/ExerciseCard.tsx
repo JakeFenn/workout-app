@@ -22,7 +22,6 @@ export const ExerciseCard = ({
 }: ExerciseCardProps) => {
   const panelId = useId()
 
-  // Untouched cards follow the positional default: first one open, rest closed.
   const defaultExpanded = index === 0
   const override = useWorkoutStore(
     (s) => s.exerciseExpanded[exerciseKey(workoutId, exercise.id)],
@@ -67,8 +66,6 @@ export const ExerciseCard = ({
         </button>
       </h2>
 
-      {/* grid-rows 0fr -> 1fr animates to content height without measuring;
-          the panel stays mounted, so `inert` hides it while collapsed. */}
       <div
         id={panelId}
         inert={!expanded}
@@ -83,7 +80,6 @@ export const ExerciseCard = ({
               <span className="text-center">SET</span>
               <span className="text-center">WEIGHT</span>
               <span className="w-[5.25rem] text-center">REPS</span>
-              {/* Spacer matching the check button column */}
               <span className="w-8" />
             </div>
 

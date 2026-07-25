@@ -4,11 +4,8 @@ import { capacitorStorage } from '@/lib/persistedStorage'
 import { dayWorkoutId, type Workout, type WeeklyPlan } from '@/data/workouts'
 
 interface PlanState {
-  /** Weekday (1 = Monday … 7 = Sunday) -> that day's workout. Absent = rest. */
   weeklyPlan: WeeklyPlan
-  /** False until persisted state has loaded; storage is async on iOS. */
   hasHydrated: boolean
-  /** Set when stored state couldn't be read, so it isn't mistaken for empty. */
   hydrationError: string | null
   setHydrated: (error?: unknown) => void
 
@@ -50,7 +47,6 @@ export const usePlanStore = create<PlanState>()(
       name: 'workout-plan',
       storage: createJSONStorage(() => capacitorStorage),
       partialize: (state) => ({ weeklyPlan: state.weeklyPlan }),
-      // Fires with or without stored state, so a first run isn't gated forever.
       onRehydrateStorage: () => (_state, error) => {
         usePlanStore.getState().setHydrated(error)
       },

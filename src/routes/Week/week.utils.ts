@@ -1,6 +1,5 @@
 import { addDays, formatMonthDay, startOfWeekISO } from "@/lib/date";
 
-/** "This Week" / "Last Week" / "Next Week", else "Week of Jul 6". */
 export const weekLabel = (weekStart: string, today: string): string => {
   const current = startOfWeekISO(today);
   if (weekStart === current) return "This Week";
@@ -19,7 +18,6 @@ const WEEKDAY_NAMES = [
   "Sunday",
 ];
 
-/** `weekday` is 1 = Monday … 7 = Sunday, matching `planStore`'s convention. */
 export const weekdayName = (weekday: number): string => {
   return WEEKDAY_NAMES[weekday - 1] ?? "";
 };

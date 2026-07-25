@@ -30,13 +30,9 @@ interface SetDefaults {
 }
 
 interface WorkoutState {
-  /** Every training day ever logged, keyed by ISO date. */
   sessions: Record<string, Session>
-  /** Only exercises the user has toggled; absent means the positional default. */
   exerciseExpanded: Record<string, boolean>
-  /** False until persisted state has loaded; storage is async on iOS. */
   hasHydrated: boolean
-  /** Set when stored state couldn't be read, so it isn't mistaken for empty. */
   hydrationError: string | null
   setHydrated: (error?: unknown) => void
 
@@ -76,7 +72,6 @@ interface WorkoutState {
   ) => void
 }
 
-/** Creates the session on first interaction, then applies `update` to one set. */
 const withSet = (
   state: WorkoutState,
   date: string,
@@ -125,9 +120,6 @@ export const useWorkoutStore = create<WorkoutState>()(
             : null,
         }),
 
-      // Ticking the final set finishes the session; unticking one un-finishes
-      // it. A day marked finished by hand stays finished — it was never
-      // complete-by-sets, so the un-finish branch can't fire.
       toggleSet: (date, workoutId, exerciseId, setIndex, defaults) =>
         set((state) => {
           const before = state.sessions[date]
@@ -235,7 +227,6 @@ export const useWorkoutStore = create<WorkoutState>()(
         sessions: state.sessions,
         exerciseExpanded: state.exerciseExpanded,
       }),
-      // Fires with or without stored state, so a first run isn't gated forever.
       onRehydrateStorage: () => (_state, error) => {
         useWorkoutStore.getState().setHydrated(error)
       },

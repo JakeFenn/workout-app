@@ -7,7 +7,6 @@ interface ScreenHeaderProps {
   title: string
   subtitle?: string
   badge?: ReactNode
-  /** Optional back affordance; shares the eyebrow line rather than adding one. */
   back?: { to: string; label: string }
 }
 
@@ -21,8 +20,6 @@ export const ScreenHeader = ({
   return (
     <header className="px-5 pt-4 pb-3">
       {back ? (
-        // Back control and date sit on the same baseline, so a detail view is
-        // the same height as the tab it was opened from.
         <div className="flex items-baseline justify-between gap-3">
           <Link
             to={back.to}

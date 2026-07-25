@@ -7,15 +7,9 @@ import {
 
 interface SparklineProps {
   values: number[]
-  /** Accessible description, since the SVG itself carries no text. */
   label: string
 }
 
-/**
- * Minimal area sparkline. The SVG stretches to fill its container
- * (preserveAspectRatio="none") which would distort a circular end-cap, so the
- * dot is an HTML element positioned by percentage instead.
- */
 export const Sparkline = ({ values, label }: SparklineProps) => {
   const gradientId = useId()
 

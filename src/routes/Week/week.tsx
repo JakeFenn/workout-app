@@ -17,8 +17,6 @@ export const Week = () => {
   const { weekStart: weekParam } = useParams();
   const today = useToday();
 
-  // Normalised to the Monday so any date in a week resolves to the same view —
-  // and so the query cache keys one entry per week, not per visited date.
   const weekStart = startOfWeekISO(
     weekParam && isValidISODate(weekParam) ? weekParam : today,
   );
@@ -62,11 +60,6 @@ export const Week = () => {
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
             </Link>
-            {/*
-              Rendered in both states so the control group keeps a constant
-              width — conditionally mounting it would shift the arrows sideways
-              every time you page onto or off the current week.
-            */}
             {isCurrentWeek ? (
               <span
                 aria-hidden="true"

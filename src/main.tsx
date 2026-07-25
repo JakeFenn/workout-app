@@ -8,7 +8,6 @@ import App from './App.tsx'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Static data in V1 — never goes stale, so skip refetching entirely.
       staleTime: Infinity,
       refetchOnWindowFocus: false,
     },

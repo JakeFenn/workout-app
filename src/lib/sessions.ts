@@ -1,7 +1,6 @@
 import { lookupWorkout, totalSets, type WeeklyPlan, type Workout } from '@/data/workouts'
 import { addDays, startOfWeekISO } from '@/lib/date'
 
-/** A set the user has touched; `completed` marks it done, not presence. */
 export interface LoggedSet {
   exerciseId: string
   setIndex: number
@@ -10,15 +9,12 @@ export interface LoggedSet {
   completed: boolean
 }
 
-/** A training day, keyed by date and never overwritten. */
 export interface Session {
   date: string
   workoutId: string
   sets: Record<string, LoggedSet>
   startedAt: string
-  /** The only record of completion; stored, never re-derived from the plan. */
   finishedAt?: string
-  /** What the plan asked for that day, snapshotted at creation. */
   plannedSetCount: number
   plannedExerciseCount: number
 }
@@ -31,7 +27,6 @@ export const exerciseKey = (workoutId: string, exerciseId: string) => {
   return `${workoutId}:${exerciseId}`
 }
 
-/** Sets actually ticked off, ignoring ones merely touched. */
 export const completedSetCount = (session: Session | undefined): number => {
   if (!session) return 0
   return Object.values(session.sets).filter((s) => s.completed).length
@@ -47,12 +42,10 @@ export const completedSetCountForExercise = (
   ).length
 }
 
-/** `>=` so a plan edit that shrinks a set count leaves old sessions done. */
 export const isCountComplete = (completed: number, total: number): boolean => {
   return total > 0 && completed >= total
 }
 
-/** Checks the plan's set indices rather than counting, so strays don't count. */
 export const isExerciseComplete = (
   session: Session | undefined,
   exerciseId: string,
@@ -65,17 +58,10 @@ export const isExerciseComplete = (
   return true
 }
 
-/**
- * Completion is stored, not re-derived: the store stamps `finishedAt` when the
- * last set is ticked and clears it when one is unticked. Reading it here rather
- * than recomputing against the current plan is what keeps a later edit to
- * `workouts.ts` from retroactively un-completing past sessions.
- */
 export const isSessionComplete = (session: Session | undefined): boolean => {
   return Boolean(session?.finishedAt)
 }
 
-/** Completed sessions, newest first. */
 export const completedSessions = (
   sessions: Record<string, Session>,
 ): Session[] => {
@@ -103,10 +89,6 @@ export const sessionsCompletedInWeek = (
   return count
 }
 
-/**
- * Consecutive weeks hitting the target, counting back from today. The current
- * week counts only if already at target, so a week in progress doesn't break it.
- */
 export const streakWeeks = (
   sessions: Record<string, Session>,
   target: number,
@@ -119,7 +101,6 @@ export const streakWeeks = (
   if (sessionsCompletedInWeek(sessions, weekStart, weeklyPlan) >= target) streak++
   weekStart = addDays(weekStart, -7)
 
-  // Bounded so a corrupt store can't spin forever.
   for (let i = 0; i < 520; i++) {
     if (sessionsCompletedInWeek(sessions, weekStart, weeklyPlan) < target) break
     streak++
@@ -141,7 +122,6 @@ export interface ExerciseHistory {
   points: ExerciseHistoryPoint[]
 }
 
-/** Heaviest completed set per session for one exercise, oldest first. */
 export const exerciseHistory = (
   sessions: Record<string, Session>,
   exerciseId: string,
@@ -162,7 +142,6 @@ export const exerciseHistory = (
   return { exerciseId, exerciseName, unit: 'kg', points }
 }
 
-/** Exercises with 2+ data points, most-logged first. One pass over sessions. */
 export const chartableExercises = (
   sessions: Record<string, Session>,
   weeklyPlan: WeeklyPlan,
@@ -209,7 +188,6 @@ export type DayStatus =
   | { kind: 'missed'; label: string }
   | { kind: 'upcoming'; label: string }
 
-/** Classifies a scheduled day for the Week list. */
 export const dayStatus = (
   session: Session | undefined,
   workout: Workout,

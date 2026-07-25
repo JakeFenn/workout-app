@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils'
 interface SetsBadgeProps {
   completed: number
   total: number
-  /** Drops the "sets" suffix and tightens padding, for use inside a card. */
   compact?: boolean
 }
 

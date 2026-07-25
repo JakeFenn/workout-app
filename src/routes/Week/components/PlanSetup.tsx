@@ -12,15 +12,6 @@ type PendingKind = 'gym' | 'run'
 const choiceButtonClass =
   'border-control-border hover:border-primary focus-visible:ring-ring flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none'
 
-/**
- * Walks a user through their week one day at a time (Monday first), for
- * first-run onboarding and for "Rebuild your week" once a plan already
- * exists. Only asks for a kind, not a full exercise list — the same low-key
- * "Edit workout" link on the day screen covers filling in detail later, once
- * there's an actual reason to (maxed a lift, want to progress it). A day
- * that already has a workout offers "Keep this" so re-running the flow
- * doesn't force a re-pick of days the user is happy with.
- */
 export const PlanSetup = () => {
   const navigate = useNavigate()
   const setDayWorkout = usePlanStore((s) => s.setDayWorkout)
@@ -30,9 +21,6 @@ export const PlanSetup = () => {
   const [pendingKind, setPendingKind] = useState<PendingKind | null>(null)
   const [name, setName] = useState('')
 
-  // Re-entering this flow (e.g. "Rebuild your week") shouldn't force a
-  // re-pick of days the user is happy with — only a real choice below
-  // touches the store.
   const existing = usePlanStore((s) => s.weeklyPlan[weekday])
 
   const advance = () => {
@@ -156,7 +144,7 @@ export const PlanSetup = () => {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={pendingKind === 'gym' ? 'e.g. Push Day' : 'e.g. Easy Run'}
-                className="border-control-border focus-visible:ring-ring bg-background w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                className="border-control-border focus-visible:ring-ring bg-background w-full rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none"
               />
             </label>
             <p className="text-muted-foreground text-xs">

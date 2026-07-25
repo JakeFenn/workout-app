@@ -20,19 +20,12 @@ export const DayRow = ({ day, today }: DayRowProps) => {
   if (!workout) return null;
 
   const isRest = workout.kind === "rest";
-  // Set up via the wizard with just a kind and no exercises yet — flag it
-  // here rather than everywhere else, since a fully-built day doesn't need
-  // a standing edit control on the list.
   const needsSetup = workout.kind === "gym" && workout.exercises.length === 0;
   const complete = isSessionComplete(session);
   const status = dayStatus(session, workout, day.date, today);
 
   return (
     <li className="bg-card flex items-center rounded-2xl shadow-sm">
-      {/*
-        The link covers the row but stops short of the checkbox — nesting a
-        button inside a link would swallow the tap and is invalid markup.
-      */}
       <Link
         to={`/day/${day.date}`}
         className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 pr-2 pl-4 focus-visible:ring-2 focus-visible:outline-none"

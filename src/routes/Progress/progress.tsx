@@ -25,7 +25,6 @@ import { usePlanStore } from '@/store/planStore'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
-/** Points shown in the trend chart; more than this and the line turns to noise. */
 const TREND_WINDOW = 8
 
 export const Progress = () => {
@@ -41,8 +40,6 @@ export const Progress = () => {
   const target = weeklySessionTarget
   const completedSets = completedSetCount(sessions[today])
 
-  // Each of these walks every session; without memoisation they'd re-run on
-  // every render, including one per keystroke while a set is being edited.
   const { sessionsThisWeek, streak, charts, recent } = useMemo(
     () => ({
       sessionsThisWeek: sessionsCompletedInWeek(
@@ -57,8 +54,6 @@ export const Progress = () => {
     [sessions, target, today, weeklyPlan],
   )
 
-  // Null means "no explicit pick" — fall back to the most-logged lift, which
-  // also keeps the selection valid if an exercise drops out of the list.
   const [picked, setPicked] = useState<string | null>(null)
   const selected =
     charts.find((c) => c.exerciseId === picked) ?? charts[0] ?? undefined
@@ -86,7 +81,6 @@ export const Progress = () => {
         title={workout?.name ?? 'Progress'}
         subtitle={workout?.focus}
         badge={
-          // Runs and rest days have no sets — a "0/0 sets" pill would be noise.
           workout?.kind === 'gym' ? (
             <SetsBadge completed={completedSets} total={totalSets(workout)} />
           ) : undefined
@@ -108,11 +102,6 @@ export const Progress = () => {
             <>
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="min-w-0 flex-1 font-semibold">
-                  {/*
-                    A native select gets the iOS picker wheel and keyboard
-                    support for nothing. With only one charted lift there is
-                    nothing to choose between, so it renders as plain text.
-                  */}
                   <label className="sr-only" htmlFor="trend-exercise">
                     Exercise to chart
                   </label>
@@ -144,8 +133,6 @@ export const Progress = () => {
                 <span
                   className={cn(
                     'text-sm font-medium tabular-nums',
-                    // A deload week is a drop, and colouring it green read as
-                    // progress. Only gains get the accent.
                     delta > 0 ? 'text-primary' : 'text-muted-foreground',
                   )}
                 >
@@ -182,8 +169,6 @@ export const Progress = () => {
             recent.map((session) => {
               const sessionWorkout = lookupWorkout(weeklyPlan, session.workoutId)
               if (!sessionWorkout) return null
-              // Counts come from the session's own snapshot, so editing the
-              // plan doesn't rewrite what past sessions claim to have been.
               const detail =
                 sessionWorkout.kind === 'run'
                   ? `${sessionWorkout.durationMinutes} min · ${sessionWorkout.effort}`
@@ -211,10 +196,6 @@ export const Progress = () => {
           )}
         </section>
 
-        {/*
-          With no backend this file is the only copy of the user's training
-          history, so an export is the sole protection against losing the device.
-        */}
         <button
           type="button"
           onClick={() => downloadExport(sessions)}

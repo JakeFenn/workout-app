@@ -13,11 +13,6 @@ import { usePlanStore } from '@/store/planStore'
 import { useWorkoutStore } from '@/store/workoutStore'
 import { cn } from '@/lib/utils'
 
-/**
- * Serves both the Workout tab (today) and `/day/:date` from the Week tab —
- * the screens are identical apart from a back link, so this stays one
- * component rather than two that drift apart.
- */
 export const Workout = () => {
   const { date: dateParam } = useParams()
   const today = useToday()
@@ -39,13 +34,10 @@ export const Workout = () => {
   const toggleSessionFinished = useWorkoutStore((s) => s.toggleSessionFinished)
   const editLink = `/week/edit/${isoWeekday(date)}`
 
-  // The date comes from the URL, so a hand-typed or stale link could be junk.
   if (dateParam && !isValidISODate(dateParam)) {
     return <Navigate to="/" replace />
   }
 
-  // Storage is async on iOS; rendering before it resolves would flash an empty
-  // workout over sets the user already logged.
   if (isPending || !workout || !hasHydrated) {
     return (
       <p className="text-muted-foreground px-5 py-8 text-sm">
@@ -60,7 +52,6 @@ export const Workout = () => {
         eyebrow={formatLongDate(date)}
         title={workout.name}
         subtitle={workout.focus}
-        // Back to the week this day belongs to, not whichever week is current.
         back={
           isToday
             ? undefined
@@ -113,12 +104,6 @@ export const Workout = () => {
             </p>
             <p className="text-muted-foreground text-sm">{workout.effort}</p>
 
-            {/*
-              A run has no sets to tick, so without this it could only be
-              completed from the Week tab. The accessible name stays constant
-              while the visible label changes, so it announces as a toggle
-              rather than a button that renamed itself.
-            */}
             <button
               type="button"
               onClick={() => toggleSessionFinished(date, workout.id)}

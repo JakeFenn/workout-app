@@ -3,9 +3,6 @@ import type { StateStorage } from 'zustand/middleware'
 
 const WRITE_DEBOUNCE_MS = 400
 
-// Shared by every persisted store, keyed by storage name, so a write from one
-// store queued just before another's debounce timer fires can't clobber it —
-// a single unkeyed slot would drop whichever write arrived first.
 const pendingWrites = new Map<string, string>()
 let writeTimer: number | undefined
 
@@ -26,8 +23,6 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pagehide', () => void flushWrites())
 }
 
-// UserDefaults on iOS (backed up, not evicted under pressure, unlike WKWebView
-// localStorage); falls back to localStorage on web.
 export const capacitorStorage: StateStorage = {
   getItem: async (name) => (await Preferences.get({ key: name })).value,
   setItem: (name, value) => {
